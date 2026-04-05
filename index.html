@@ -1,0 +1,1177 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>洛克异色计数器</title>
+  <style>
+    :root {
+      --danger: 0;
+      --bg-top: hsl(calc(30 - var(--danger) * 20) 90% calc(95% - var(--danger) * 16%));
+      --bg-bottom: hsl(calc(160 - var(--danger) * 130) 70% calc(90% - var(--danger) * 22%));
+      --panel: hsl(0 0% 100% / 0.82);
+      --text: hsl(18 38% 24%);
+      --accent: hsl(calc(24 - var(--danger) * 14) 86% 56%);
+      --accent-2: hsl(calc(160 - var(--danger) * 50) 64% 42%);
+      --warn: hsl(6 84% calc(58% - var(--danger) * 12%));
+      --shadow: 0 14px 36px hsl(10 45% 45% / calc(0.15 + var(--danger) * 0.15));
+      --radius: 20px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html,
+    body {
+      width: 100%;
+      max-width: 100%;
+      overflow-x: hidden;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: "Nunito", "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(65rem 40rem at -15% -30%, hsl(42 94% 90% / 0.9), transparent 70%),
+        radial-gradient(45rem 30rem at 120% -15%, hsl(168 90% 86% / 0.8), transparent 70%),
+        linear-gradient(160deg, var(--bg-top), var(--bg-bottom));
+      transition: background 280ms ease;
+    }
+
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      z-index: 0;
+      width: 24vmax;
+      aspect-ratio: 1;
+      border-radius: 50%;
+      pointer-events: none;
+      filter: blur(1px);
+      opacity: calc(0.35 + var(--danger) * 0.45);
+      transition: opacity 280ms ease;
+    }
+
+    body::before {
+      right: -8vmax;
+      bottom: -8vmax;
+      background: radial-gradient(circle at 30% 30%, hsl(10 96% 76% / 0.85), hsl(358 74% 72% / 0.5));
+    }
+
+    body::after {
+      left: -10vmax;
+      top: 22%;
+      background: radial-gradient(circle at 40% 40%, hsl(40 98% 84% / 0.9), hsl(15 88% 74% / 0.45));
+    }
+
+    .app {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      margin: 0;
+      overflow-x: clip;
+    }
+
+    .menu-toggle {
+      position: fixed;
+      top: 0.8rem;
+      left: 0.8rem;
+      z-index: 16;
+      width: 44px;
+      height: 44px;
+      border: none;
+      border-radius: 12px;
+      color: white;
+      font-size: 1.2rem;
+      font-weight: 900;
+      background: linear-gradient(120deg, hsl(20 88% 61%), hsl(8 82% 58%));
+      box-shadow: 0 10px 24px hsl(14 42% 40% / 0.26);
+    }
+
+    .sidebar-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 14;
+      background: hsl(0 0% 0% / 0.28);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 180ms ease;
+    }
+
+    .sidebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 15;
+      width: min(82vw, 300px);
+      height: 100dvh;
+      padding: 1rem 0.7rem 0.8rem;
+      background: hsl(0 0% 100% / 0.92);
+      backdrop-filter: blur(8px);
+      border-right: 1px solid hsl(24 55% 82%);
+      box-shadow: 12px 0 32px hsl(15 45% 38% / 0.18);
+      transform: translateX(-104%);
+      transition: transform 180ms ease;
+    }
+
+    .menu-title {
+      margin: 0 0 0.7rem;
+      padding: 0.25rem 0.45rem;
+      font-size: 1rem;
+      font-weight: 900;
+    }
+
+    .menu-list {
+      display: grid;
+      gap: 0.45rem;
+    }
+
+    .menu-link {
+      border: none;
+      border-radius: 12px;
+      text-align: left;
+      padding: 0.66rem 0.72rem;
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: hsl(18 35% 24%);
+      background: hsl(22 100% 96% / 0.88);
+      box-shadow: none;
+    }
+
+    .menu-link.active {
+      color: white;
+      background: linear-gradient(120deg, hsl(20 88% 61%), hsl(8 82% 58%));
+    }
+
+    body.menu-open .sidebar { transform: translateX(0); }
+    body.menu-open .sidebar-backdrop {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .view-page {
+      width: min(1050px, 100% - 1.2rem);
+      margin: 0 auto;
+      display: grid;
+      gap: 0.8rem;
+      padding-top: 4rem;
+      padding-bottom: 1rem;
+    }
+
+    body.view-counter .left-col {
+      min-height: 100dvh;
+      grid-template-rows: auto auto 1fr auto;
+      align-content: stretch;
+    }
+
+    body.view-counter .right-col {
+      display: none;
+    }
+
+    body.view-notebook .left-col {
+      display: none;
+    }
+
+    body.view-calendar .left-col,
+    body.view-calendar .right-col {
+      display: none;
+    }
+
+    body.view-counter .calendar-col,
+    body.view-notebook .calendar-col {
+      display: none;
+    }
+
+    .calendar-col {
+      display: grid;
+      gap: 0.8rem;
+    }
+
+    .calendar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      flex-wrap: wrap;
+    }
+
+    .month-nav {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .month-btn {
+      padding: 0.5rem 0.68rem;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      background: linear-gradient(120deg, hsl(200 63% 52%), hsl(180 62% 44%));
+    }
+
+    .calendar-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.4rem;
+    }
+
+    .week-label {
+      text-align: center;
+      font-size: 0.8rem;
+      font-weight: 800;
+      opacity: 0.7;
+      padding: 0.2rem 0;
+    }
+
+    .day-cell {
+      border-radius: 12px;
+      min-height: 74px;
+      padding: 0.4rem;
+      border: 1px solid hsl(22 56% 82%);
+      background: hsl(0 0% 100% / 0.85);
+      display: grid;
+      align-content: space-between;
+      gap: 0.3rem;
+    }
+
+    .day-num {
+      font-size: 0.8rem;
+      font-weight: 800;
+    }
+
+    .day-meta {
+      font-size: 0.72rem;
+      line-height: 1.25;
+      opacity: 0.85;
+    }
+
+    .day-cell.empty {
+      background: hsl(0 0% 100% / 0.3);
+      border-style: dashed;
+      opacity: 0.45;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid hsl(0 0% 100% / 0.7);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(5px);
+      padding: 0.9rem;
+    }
+
+    .title-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 0.7rem;
+      align-items: center;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.15rem, 1.7vw, 1.5rem);
+      font-weight: 800;
+      letter-spacing: 0.02em;
+    }
+
+    .target-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+
+    .profile-wrap {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+      gap: 0.5rem;
+      align-items: center;
+    }
+
+    select {
+      border: 1px solid hsl(15 45% 70%);
+      border-radius: 12px;
+      outline: none;
+      padding: 0.55rem 0.65rem;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: hsl(0 0% 100% / 0.9);
+      min-width: 0;
+    }
+
+    .label {
+      font-weight: 700;
+      font-size: 0.92rem;
+      white-space: nowrap;
+    }
+
+    input[type="text"],
+    input[type="number"] {
+      border: 1px solid hsl(15 45% 70%);
+      border-radius: 12px;
+      outline: none;
+      padding: 0.55rem 0.65rem;
+      font-size: 0.95rem;
+      color: var(--text);
+      background: hsl(0 0% 100% / 0.9);
+      min-width: 0;
+      transition: border-color 180ms ease, box-shadow 180ms ease;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 4px hsl(20 100% 78% / 0.35);
+    }
+
+    #targetName { flex: 1; }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+    }
+
+    .chip {
+      border-radius: 14px;
+      padding: 0.65rem 0.75rem;
+      background: linear-gradient(145deg, hsl(0 0% 100% / 0.9), hsl(24 100% 97% / 0.95));
+      border: 1px solid hsl(21 65% 84% / 0.9);
+      min-height: 5.2rem;
+    }
+
+    .chip b { font-size: 1.08rem; }
+
+    .chip small {
+      display: block;
+      opacity: 0.78;
+      margin-top: 0.18rem;
+      font-size: 0.8rem;
+    }
+
+    .progress {
+      margin-top: 0.45rem;
+      background: hsl(0 0% 100% / 0.7);
+      height: 10px;
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid hsl(12 65% 82% / 0.7);
+    }
+
+    .bar {
+      height: 100%;
+      width: 0%;
+      transition: width 180ms ease;
+      background: linear-gradient(90deg, hsl(36 99% 65%), hsl(12 92% 60%), hsl(0 84% 54%));
+    }
+
+    .tap-zone {
+      user-select: none;
+      touch-action: manipulation;
+      cursor: pointer;
+      border-radius: calc(var(--radius) + 4px);
+      border: 2px dashed hsl(15 75% 70% / 0.8);
+      min-height: min(36vh, 320px);
+      display: grid;
+      place-items: center;
+      text-align: center;
+      background:
+        linear-gradient(170deg, hsl(0 0% 100% / 0.85), hsl(30 100% 97% / 0.95));
+      padding: 1rem;
+      transition: transform 90ms ease, border-color 240ms ease;
+    }
+
+    .tap-zone:active { transform: scale(0.992); }
+
+    .tap-zone.hot {
+      border-color: hsl(4 86% calc(58% - var(--danger) * 10%) / 0.85);
+      background: linear-gradient(170deg, hsl(0 0% 100% / 0.8), hsl(calc(26 - var(--danger) * 20) 95% calc(95% - var(--danger) * 15%)));
+    }
+
+    .tap-big {
+      font-size: clamp(1.35rem, 3.7vw, 2.25rem);
+      font-weight: 900;
+      letter-spacing: 0.02em;
+    }
+
+    .tap-sub {
+      margin-top: 0.45rem;
+      opacity: 0.82;
+      font-size: 0.92rem;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 0.55rem;
+    }
+
+    button {
+      border: none;
+      border-radius: 14px;
+      padding: 0.72rem 0.75rem;
+      font-size: 0.95rem;
+      font-weight: 800;
+      color: white;
+      cursor: pointer;
+      transition: transform 120ms ease, opacity 120ms ease;
+      box-shadow: 0 6px 16px hsl(10 50% 45% / 0.22);
+    }
+
+    button:active { transform: translateY(1px) scale(0.99); }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .undo-btn { background: linear-gradient(120deg, hsl(200 65% 50%), hsl(175 68% 44%)); }
+    .pollute-btn { background: linear-gradient(120deg, hsl(18 88% 59%), hsl(6 82% 58%)); }
+    .catch-btn { background: linear-gradient(120deg, hsl(154 58% 43%), hsl(126 61% 39%)); }
+    .add-btn {
+      background: linear-gradient(120deg, hsl(34 94% 57%), hsl(24 90% 54%));
+      color: hsl(18 44% 20%);
+      font-weight: 900;
+    }
+
+    .save-btn {
+      background: linear-gradient(120deg, hsl(200 63% 52%), hsl(180 62% 44%));
+    }
+
+    .new-btn {
+      background: linear-gradient(120deg, hsl(37 92% 58%), hsl(18 85% 56%));
+      color: hsl(18 42% 18%);
+    }
+
+    .entry {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 0.55rem;
+      align-items: center;
+    }
+
+    .row-title {
+      margin: 0 0 0.5rem;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .totals {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.55rem;
+      margin-top: 0.55rem;
+    }
+
+    .record-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 0.45rem;
+      max-height: 38vh;
+      overflow: auto;
+    }
+
+    .record-list li {
+      border-radius: 12px;
+      padding: 0.56rem 0.66rem;
+      background: hsl(0 0% 100% / 0.76);
+      border: 1px solid hsl(21 52% 82%);
+      font-size: 0.9rem;
+    }
+
+    .record-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .record-text {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .delete-catch-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 0.38rem 0.52rem;
+      font-size: 0.78rem;
+      color: white;
+      background: linear-gradient(120deg, hsl(8 82% 58%), hsl(356 75% 55%));
+      box-shadow: none;
+      flex-shrink: 0;
+    }
+
+    .note {
+      margin-top: 0.45rem;
+      font-size: 0.8rem;
+      opacity: 0.78;
+    }
+
+    @media (min-width: 830px) {
+      .view-page {
+        width: min(1120px, 100% - 2rem);
+      }
+
+      body.view-notebook .right-col {
+        grid-template-columns: 1fr 1fr;
+        align-items: start;
+      }
+
+      body.view-notebook .right-col > section:first-child {
+        grid-column: 1 / -1;
+      }
+
+      body.view-counter .tap-zone {
+        min-height: 0;
+        height: 100%;
+      }
+
+      body.view-counter .tap-big {
+        font-size: clamp(2rem, 4.4vw, 3rem);
+      }
+
+      body.view-counter .tap-sub {
+        font-size: 1rem;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .view-page {
+        width: calc(100% - 0.8rem);
+        padding-top: 3.7rem;
+        padding-bottom: 0.7rem;
+        gap: 0.55rem;
+      }
+
+      .panel {
+        padding: 0.7rem;
+        border-radius: 16px;
+      }
+
+      h1 { font-size: 1.05rem; }
+
+      .stats-grid,
+      .totals,
+      .entry,
+      .profile-wrap { grid-template-columns: 1fr; }
+
+      .actions {
+        grid-template-columns: repeat(3, 1fr);
+        gap: 0.45rem;
+      }
+
+      button {
+        padding: 0.62rem 0.48rem;
+        font-size: 0.82rem;
+      }
+
+      body.view-counter .left-col {
+        min-height: calc(100dvh - 0.2rem);
+      }
+
+      body.view-counter .tap-zone {
+        min-height: 0;
+        height: 100%;
+      }
+
+      .tap-big { font-size: clamp(1.28rem, 6.3vw, 1.8rem); }
+      .tap-sub { font-size: 0.84rem; }
+
+      .record-list { max-height: 42vh; }
+      .sidebar { width: min(88vw, 300px); }
+      .day-cell { min-height: 62px; }
+    }
+  </style>
+</head>
+<body>
+  <button class="menu-toggle" id="menuToggleBtn" type="button" aria-label="打开菜单">☰</button>
+  <div class="sidebar-backdrop" id="sidebarBackdrop"></div>
+  <aside class="sidebar" id="sidebar" aria-label="功能菜单">
+    <p class="menu-title">功能列表</p>
+    <div class="menu-list">
+      <button class="menu-link active" id="counterModeBtn" type="button">计数板</button>
+      <button class="menu-link" id="notebookModeBtn" type="button">记录本</button>
+      <button class="menu-link" id="calendarModeBtn" type="button">日历总览</button>
+    </div>
+  </aside>
+
+  <main class="app">
+    <section class="left-col view-page" id="counterView">
+      <section class="panel title-row">
+        <h1>异色保底计数小助手</h1>
+        <div class="target-wrap">
+          <span class="label">当前目标</span>
+          <input id="targetName" type="text" placeholder="输入想抓的异色名" maxlength="28" />
+        </div>
+        <div class="profile-wrap">
+          <select id="profileSelect" aria-label="选择计数存档"></select>
+          <button class="save-btn" id="saveProfileBtn" type="button">保存当前记录</button>
+          <button class="new-btn" id="newProfileBtn" type="button">新建计数档</button>
+        </div>
+      </section>
+
+      <section class="panel">
+        <div class="stats-grid">
+          <div class="chip">
+            <div>保底进度</div>
+            <b id="pityText">0 / 80</b>
+            <small id="pityRemain">还需 80 次</small>
+            <div class="progress"><div class="bar" id="pityBar"></div></div>
+          </div>
+          <div class="chip">
+            <div>计数详情</div>
+            <b id="attemptText">尝试 0 · 污染 0</b>
+            <small id="targetText">当前抓取：未设置</small>
+          </div>
+        </div>
+      </section>
+
+      <section class="panel tap-zone hot" id="tapZone" role="button" aria-label="点击增加计数">
+        <div>
+          <div class="tap-big">点这里 +1 次尝试</div>
+          <div class="tap-sub">每点一次算一次遇怪尝试，污染另点下方按钮</div>
+        </div>
+      </section>
+
+      <section class="panel actions">
+        <button class="undo-btn" id="undoBtn">撤回上一步</button>
+        <button class="pollute-btn" id="polluteBtn">污染歪了别的 +1</button>
+        <button class="catch-btn" id="catchBtn">抓到了！</button>
+      </section>
+    </section>
+
+    <section class="right-col view-page" id="notebookView">
+      <section class="panel">
+        <p class="row-title">今日手动统计</p>
+        <div class="entry">
+          <input id="ballsInput" type="number" min="0" inputmode="numeric" placeholder="今天扔了多少球" />
+          <input id="petsInput" type="number" min="0" inputmode="numeric" placeholder="今天抓了多少宠" />
+          <button class="add-btn" id="addDailyBtn">加入记录</button>
+        </div>
+        <div class="totals">
+          <div class="chip"><div>累计扔球</div><b id="ballsTotal">0</b></div>
+          <div class="chip"><div>累计抓宠</div><b id="petsTotal">0</b></div>
+        </div>
+        <div class="note">每日输入会留档并自动合计，刷新页面不会丢失。</div>
+      </section>
+
+      <section class="panel">
+        <p class="row-title">异色抓到记录</p>
+        <ul class="record-list" id="catchList"></ul>
+      </section>
+
+      <section class="panel">
+        <p class="row-title">扔球 / 抓宠记录</p>
+        <ul class="record-list" id="dailyList"></ul>
+      </section>
+    </section>
+
+    <section class="calendar-col view-page" id="calendarView">
+      <section class="panel">
+        <div class="calendar-head">
+          <h1>日历总览</h1>
+          <div class="month-nav">
+            <button class="month-btn" id="prevMonthBtn" type="button">上个月</button>
+            <b id="monthLabel"></b>
+            <button class="month-btn" id="nextMonthBtn" type="button">下个月</button>
+          </div>
+        </div>
+        <div class="calendar-grid" id="calendarGrid"></div>
+        <div class="note">每格显示当天统计：球数 / 抓宠 / 抓到异色数量。</div>
+      </section>
+    </section>
+  </main>
+
+  <script>
+    const STORAGE_KEY = "luoke_shiny_counter_v1";
+
+    const defaultProfile = {
+      id: "",
+      name: "默认计数",
+      targetName: "",
+      totalAttempts: 0,
+      pollutionCount: 0,
+      actionStack: []
+    };
+
+    const defaultState = {
+      profiles: [],
+      activeProfileId: "",
+      dailyStats: [],
+      catches: []
+    };
+
+    let state = loadState();
+
+    const els = {
+      counterModeBtn: document.getElementById("counterModeBtn"),
+      notebookModeBtn: document.getElementById("notebookModeBtn"),
+      calendarModeBtn: document.getElementById("calendarModeBtn"),
+      menuToggleBtn: document.getElementById("menuToggleBtn"),
+      sidebarBackdrop: document.getElementById("sidebarBackdrop"),
+      profileSelect: document.getElementById("profileSelect"),
+      saveProfileBtn: document.getElementById("saveProfileBtn"),
+      newProfileBtn: document.getElementById("newProfileBtn"),
+      targetName: document.getElementById("targetName"),
+      targetText: document.getElementById("targetText"),
+      pityText: document.getElementById("pityText"),
+      pityRemain: document.getElementById("pityRemain"),
+      attemptText: document.getElementById("attemptText"),
+      pityBar: document.getElementById("pityBar"),
+      tapZone: document.getElementById("tapZone"),
+      undoBtn: document.getElementById("undoBtn"),
+      polluteBtn: document.getElementById("polluteBtn"),
+      catchBtn: document.getElementById("catchBtn"),
+      ballsInput: document.getElementById("ballsInput"),
+      petsInput: document.getElementById("petsInput"),
+      addDailyBtn: document.getElementById("addDailyBtn"),
+      ballsTotal: document.getElementById("ballsTotal"),
+      petsTotal: document.getElementById("petsTotal"),
+      catchList: document.getElementById("catchList"),
+      dailyList: document.getElementById("dailyList"),
+      monthLabel: document.getElementById("monthLabel"),
+      prevMonthBtn: document.getElementById("prevMonthBtn"),
+      nextMonthBtn: document.getElementById("nextMonthBtn"),
+      calendarGrid: document.getElementById("calendarGrid")
+    };
+
+    let calendarYear = new Date().getFullYear();
+    let calendarMonth = new Date().getMonth();
+
+    function setView(mode) {
+      document.body.classList.toggle("view-counter", mode === "counter");
+      document.body.classList.toggle("view-notebook", mode === "notebook");
+      document.body.classList.toggle("view-calendar", mode === "calendar");
+      els.counterModeBtn.classList.toggle("active", mode === "counter");
+      els.notebookModeBtn.classList.toggle("active", mode === "notebook");
+      els.calendarModeBtn.classList.toggle("active", mode === "calendar");
+      closeMenu();
+      if (mode === "calendar") renderCalendar();
+    }
+
+    function openMenu() {
+      if (document.body.classList.contains("menu-open")) {
+        closeMenu();
+        return;
+      }
+      document.body.classList.add("menu-open");
+    }
+
+    function closeMenu() {
+      document.body.classList.remove("menu-open");
+    }
+
+    function nowText(iso) {
+      return new Date(iso).toLocaleString("zh-CN", {
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit"
+      });
+    }
+
+    function uid() {
+      return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    }
+
+    function makeProfile(name = "默认计数") {
+      return {
+        ...structuredClone(defaultProfile),
+        id: uid(),
+        name
+      };
+    }
+
+    function clamp(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function getActiveProfile() {
+      let profile = state.profiles.find((p) => p.id === state.activeProfileId);
+      if (!profile) {
+        if (!state.profiles.length) {
+          const created = makeProfile("默认计数");
+          state.profiles.push(created);
+          state.activeProfileId = created.id;
+          profile = created;
+        } else {
+          state.activeProfileId = state.profiles[0].id;
+          profile = state.profiles[0];
+        }
+      }
+      return profile;
+    }
+
+    function effectivePity() {
+      return getActiveProfile().totalAttempts;
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(defaultState);
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed.profiles) && parsed.profiles.length > 0) {
+          const normalizedProfiles = parsed.profiles.map((p, idx) => ({
+            ...structuredClone(defaultProfile),
+            ...p,
+            id: p.id || `${Date.now()}_${idx}`,
+            name: p.name || p.targetName || `计数档 ${idx + 1}`,
+            actionStack: Array.isArray(p.actionStack) ? p.actionStack : []
+          }));
+
+          return {
+            ...structuredClone(defaultState),
+            ...parsed,
+            profiles: normalizedProfiles,
+            activeProfileId: parsed.activeProfileId || normalizedProfiles[0].id,
+            dailyStats: Array.isArray(parsed.dailyStats) ? parsed.dailyStats : [],
+            catches: Array.isArray(parsed.catches) ? parsed.catches : []
+          };
+        }
+
+        const legacyProfile = makeProfile("默认计数");
+        legacyProfile.targetName = parsed.targetName || "";
+        legacyProfile.totalAttempts = Number(parsed.totalAttempts || 0);
+        legacyProfile.pollutionCount = Number(parsed.pollutionCount || 0);
+        legacyProfile.actionStack = Array.isArray(parsed.actionStack) ? parsed.actionStack : [];
+
+        return {
+          ...structuredClone(defaultState),
+          profiles: [legacyProfile],
+          activeProfileId: legacyProfile.id,
+          dailyStats: Array.isArray(parsed.dailyStats) ? parsed.dailyStats : [],
+          catches: Array.isArray(parsed.catches) ? parsed.catches : []
+        };
+      } catch {
+        const fallback = makeProfile("默认计数");
+        return {
+          ...structuredClone(defaultState),
+          profiles: [fallback],
+          activeProfileId: fallback.id
+        };
+      }
+    }
+
+    function saveState() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    }
+
+    function pushAction(action) {
+      const profile = getActiveProfile();
+      profile.actionStack.push(action);
+      if (profile.actionStack.length > 250) {
+        profile.actionStack.shift();
+      }
+    }
+
+    function renderLists() {
+      if (state.catches.length === 0) {
+        els.catchList.innerHTML = "<li>还没有抓到记录，冲冲冲！</li>";
+      } else {
+        els.catchList.innerHTML = state.catches
+          .slice()
+          .reverse()
+          .map((item) => `<li><div class="record-item"><span class="record-text">${nowText(item.time)} ｜ <b>${escapeHtml(item.name)}</b> ｜ 保底 ${item.pity}/80 ｜ 污染 ${item.pollution}</span><button class="delete-catch-btn" data-catch-id="${item.id}" type="button">删除</button></div></li>`)
+          .join("");
+      }
+
+      if (state.dailyStats.length === 0) {
+        els.dailyList.innerHTML = "<li>还没有统计记录。</li>";
+      } else {
+        els.dailyList.innerHTML = state.dailyStats
+          .slice()
+          .reverse()
+          .map((item) => `<li><div class="record-item"><span class="record-text">${nowText(item.time)} ｜ 球 ${item.balls} ｜ 抓宠 ${item.pets}</span><button class="delete-catch-btn" data-daily-id="${item.id}" type="button">删除</button></div></li>`)
+          .join("");
+      }
+    }
+
+    function getDayKey(iso) {
+      return new Date(iso).toISOString().slice(0, 10);
+    }
+
+    function renderCalendar() {
+      const monthStart = new Date(calendarYear, calendarMonth, 1);
+      const startWeekday = monthStart.getDay();
+      const daysInMonth = new Date(calendarYear, calendarMonth + 1, 0).getDate();
+      const weeks = ["日", "一", "二", "三", "四", "五", "六"];
+
+      const dailyMap = new Map();
+      for (const row of state.dailyStats) {
+        const key = getDayKey(row.time);
+        const old = dailyMap.get(key) || { balls: 0, pets: 0 };
+        old.balls += Number(row.balls || 0);
+        old.pets += Number(row.pets || 0);
+        dailyMap.set(key, old);
+      }
+
+      const catchMap = new Map();
+      for (const row of state.catches) {
+        const key = getDayKey(row.time);
+        catchMap.set(key, (catchMap.get(key) || 0) + 1);
+      }
+
+      els.monthLabel.textContent = `${calendarYear} 年 ${calendarMonth + 1} 月`;
+
+      const cells = [];
+      for (const w of weeks) {
+        cells.push(`<div class="week-label">${w}</div>`);
+      }
+
+      for (let i = 0; i < startWeekday; i += 1) {
+        cells.push('<div class="day-cell empty"></div>');
+      }
+
+      for (let day = 1; day <= daysInMonth; day += 1) {
+        const date = new Date(calendarYear, calendarMonth, day);
+        const key = date.toISOString().slice(0, 10);
+        const d = dailyMap.get(key) || { balls: 0, pets: 0 };
+        const c = catchMap.get(key) || 0;
+        cells.push(
+          `<div class="day-cell"><div class="day-num">${day}</div><div class="day-meta">球 ${d.balls}<br>抓宠 ${d.pets}<br>异色 ${c}</div></div>`
+        );
+      }
+
+      els.calendarGrid.innerHTML = cells.join("");
+    }
+
+    function renderTheme() {
+      const ratio = clamp(effectivePity() / 80, 0, 1);
+      document.documentElement.style.setProperty("--danger", ratio.toFixed(4));
+    }
+
+    function render() {
+      const profile = getActiveProfile();
+      const pity = effectivePity();
+      const remain = Math.max(0, 80 - pity);
+      const progress = clamp((pity / 80) * 100, 0, 100);
+
+      els.targetName.value = profile.targetName;
+      els.targetText.textContent = `当前抓取：${profile.targetName || "未设置"}`;
+      els.pityText.textContent = `${pity} / 80`;
+      els.pityRemain.textContent = remain > 0 ? `还需 ${remain} 次` : "保底已达成！";
+      els.attemptText.textContent = `尝试 ${profile.totalAttempts} · 污染 ${profile.pollutionCount}`;
+      els.pityBar.style.width = `${progress}%`;
+      els.undoBtn.disabled = profile.actionStack.length === 0;
+
+      els.profileSelect.innerHTML = state.profiles
+        .map((p) => `<option value="${p.id}">${escapeHtml(p.name)}</option>`)
+        .join("");
+      els.profileSelect.value = profile.id;
+
+      const totalBalls = state.dailyStats.reduce((sum, i) => sum + Number(i.balls || 0), 0);
+      const totalPets = state.dailyStats.reduce((sum, i) => sum + Number(i.pets || 0), 0);
+      els.ballsTotal.textContent = String(totalBalls);
+      els.petsTotal.textContent = String(totalPets);
+
+      renderLists();
+      renderTheme();
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+
+    function doAttempt() {
+      const profile = getActiveProfile();
+      profile.totalAttempts += 1;
+      pushAction({ type: "attempt" });
+      saveState();
+      render();
+    }
+
+    function doPollute() {
+      const profile = getActiveProfile();
+      profile.pollutionCount += 1;
+      pushAction({ type: "pollute" });
+      saveState();
+      render();
+    }
+
+    function doCatch() {
+      const profile = getActiveProfile();
+      const record = {
+        id: uid(),
+        name: profile.targetName || "未命名异色",
+        time: new Date().toISOString(),
+        profileName: profile.name,
+        attempts: profile.totalAttempts,
+        pollution: profile.pollutionCount,
+        pity: effectivePity()
+      };
+
+      const prev = {
+        totalAttempts: profile.totalAttempts,
+        pollutionCount: profile.pollutionCount
+      };
+
+      state.catches.push(record);
+      profile.totalAttempts = 0;
+      profile.pollutionCount = 0;
+      pushAction({ type: "catch", catchId: record.id, prev });
+      saveState();
+      render();
+    }
+
+    function addDaily() {
+      const balls = Number(els.ballsInput.value);
+      const pets = Number(els.petsInput.value);
+      if (!Number.isFinite(balls) || balls < 0 || !Number.isFinite(pets) || pets < 0) return;
+
+      const row = {
+        id: uid(),
+        time: new Date().toISOString(),
+        balls: Math.floor(balls),
+        pets: Math.floor(pets)
+      };
+      state.dailyStats.push(row);
+      pushAction({ type: "daily", rowId: row.id });
+      els.ballsInput.value = "";
+      els.petsInput.value = "";
+      saveState();
+      render();
+    }
+
+    function saveCurrentProfile() {
+      const profile = getActiveProfile();
+      profile.name = profile.targetName || profile.name || "未命名计数";
+      saveState();
+      render();
+    }
+
+    function createNewProfile() {
+      const active = getActiveProfile();
+      const nextIndex = state.profiles.length + 1;
+      const newProfile = makeProfile(active.targetName || `计数档 ${nextIndex}`);
+      state.profiles.push(newProfile);
+      state.activeProfileId = newProfile.id;
+      saveState();
+      render();
+    }
+
+    function switchProfile(profileId) {
+      if (!state.profiles.some((p) => p.id === profileId)) return;
+      state.activeProfileId = profileId;
+      saveState();
+      render();
+    }
+
+    function deleteCatchById(catchId) {
+      const idx = state.catches.findIndex((i) => i.id === catchId);
+      if (idx < 0) return;
+      const removed = state.catches[idx];
+      state.catches.splice(idx, 1);
+      pushAction({ type: "catch-delete", record: removed, index: idx });
+      saveState();
+      render();
+    }
+
+    function deleteDailyById(dailyId) {
+      const idx = state.dailyStats.findIndex((i) => i.id === dailyId);
+      if (idx < 0) return;
+      const removed = state.dailyStats[idx];
+      state.dailyStats.splice(idx, 1);
+      pushAction({ type: "daily-delete", record: removed, index: idx });
+      saveState();
+      render();
+    }
+
+    function undo() {
+      const profile = getActiveProfile();
+      const action = profile.actionStack.pop();
+      if (!action) return;
+
+      if (action.type === "attempt") {
+        profile.totalAttempts = Math.max(0, profile.totalAttempts - 1);
+      } else if (action.type === "pollute") {
+        profile.pollutionCount = Math.max(0, profile.pollutionCount - 1);
+      } else if (action.type === "daily") {
+        const idx = state.dailyStats.findIndex((i) => i.id === action.rowId);
+        if (idx >= 0) state.dailyStats.splice(idx, 1);
+      } else if (action.type === "catch") {
+        const idx = state.catches.findIndex((i) => i.id === action.catchId);
+        if (idx >= 0) state.catches.splice(idx, 1);
+        profile.totalAttempts = action.prev.totalAttempts;
+        profile.pollutionCount = action.prev.pollutionCount;
+      } else if (action.type === "catch-delete") {
+        state.catches.splice(action.index, 0, action.record);
+      } else if (action.type === "daily-delete") {
+        state.dailyStats.splice(action.index, 0, action.record);
+      }
+
+      saveState();
+      render();
+    }
+
+    els.tapZone.addEventListener("click", doAttempt);
+    els.polluteBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      doPollute();
+    });
+    els.catchBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      doCatch();
+    });
+    els.undoBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      undo();
+    });
+    els.addDailyBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      addDaily();
+    });
+    els.saveProfileBtn.addEventListener("click", saveCurrentProfile);
+    els.newProfileBtn.addEventListener("click", createNewProfile);
+    els.profileSelect.addEventListener("change", (e) => switchProfile(e.target.value));
+
+    els.catchList.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-catch-id]");
+      if (!btn) return;
+      deleteCatchById(btn.dataset.catchId);
+    });
+
+    els.dailyList.addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-daily-id]");
+      if (!btn) return;
+      deleteDailyById(btn.dataset.dailyId);
+    });
+
+    els.targetName.addEventListener("input", () => {
+      const profile = getActiveProfile();
+      profile.targetName = els.targetName.value.trim();
+      if (profile.targetName) profile.name = profile.targetName;
+      saveState();
+      render();
+    });
+
+    els.counterModeBtn.addEventListener("click", () => setView("counter"));
+    els.notebookModeBtn.addEventListener("click", () => setView("notebook"));
+    els.calendarModeBtn.addEventListener("click", () => setView("calendar"));
+    els.menuToggleBtn.addEventListener("click", openMenu);
+    els.sidebarBackdrop.addEventListener("click", closeMenu);
+    els.prevMonthBtn.addEventListener("click", () => {
+      calendarMonth -= 1;
+      if (calendarMonth < 0) {
+        calendarMonth = 11;
+        calendarYear -= 1;
+      }
+      renderCalendar();
+    });
+    els.nextMonthBtn.addEventListener("click", () => {
+      calendarMonth += 1;
+      if (calendarMonth > 11) {
+        calendarMonth = 0;
+        calendarYear += 1;
+      }
+      renderCalendar();
+    });
+
+    setView("counter");
+    render();
+  </script>
+</body>
+</html>
